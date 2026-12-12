@@ -149,7 +149,7 @@ Findings:
 An interesting thing is that for KQL, the bin (command to group results into time windows) is allowed to be contained within the grouping clauses. I'm not used to that. In SPL, I have to do bin as a separate command before stats. 
 
 
-### Challenge 5
+### <ins>Challenge 5</ins>
 Identify instances where a user experiences at least five consecutive failed login attempts followed by a successful login from the same source IP address within a 1-hour window. Display the username, source IP, number of consecutive failures, timestamp of the first failure, timestamp of the successful login, and elapsed time between them. Ensure that any successful login occurring between failed attempts resets the consecutive failure count.
 
 
