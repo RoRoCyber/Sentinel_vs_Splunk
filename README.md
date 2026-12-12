@@ -32,7 +32,7 @@ docker run -d -p 127.0.0.1:8000:8000 -e "SPLUNK_START_ARGS=--accept-license" -e 
 
 ## Challenges
 ### <ins>Challenge 1</ins>
-Retrieve all failed login attempts originating from the IP address 10.10.0.140. Display only the timestamp, username, hostname, and source IP address, sorted chronologically.
+>Retrieve all failed login attempts originating from the IP address 10.10.0.140. Display only the timestamp, username, hostname, and source IP address, sorted chronologically.
 
 
 KQL:
@@ -52,9 +52,11 @@ index="titanshield" result="Failed Login" src_ip="10.10.0.140"
 
 Findings: 
 These are almost identical. Biggest difference here is just syntax, with KQL doing equality checks ```==``` like a programming language (a la Python or C++), while SPL does it as ```=```. I could also have used the named ```timestamp``` in Splunk, but I used the native ```_time``` out of habit. Assuming Splunk extracts the original event timestamp during ingestion, these should represent the same point in time. Also, Splunk's ```sort``` command has a default limit of 10k, so using ```|sort 0``` prevents that concern. 
+<br>
+<br>
 
 ### <ins>Challenge 2</ins>
-Identify the 10 users with the highest number of failed login attempts. Display each username and their total number of failed logins, sorted in descending order.
+>Identify the 10 users with the highest number of failed login attempts. Display each username and their total number of failed logins, sorted in descending order.
 
 KQL:
 ```
@@ -73,10 +75,11 @@ index="titanshield" result="Failed Login"
 
 Findings:
 Mostly syntax differences here. Again, the language in KQL is a bit more programming-y, as it uses ```field = expression``` when naming aggregation results, whereas SPL uses ```field as variable```. This isn't universal, eg: SPL's eval is ```|eval field = expression```.
-
+<br>
+<br>
 
 ### <ins>Challenge 3</ins>
-Calculate the total login attempts, successful logins, failed logins, and percentage of failed logins for each user. Only return users with at least five authentication attempts and a failure rate greater than 60%.
+>Calculate the total login attempts, successful logins, failed logins, and percentage of failed logins for each user. Only return users with at least five authentication attempts and a failure rate greater than 60%.
 
 KQL:
 ```
@@ -118,10 +121,11 @@ But that felt a bit inelegant, so playing around with a few attempts showed that
 forcing it to produce a real, keeping the decimals. Order of operations matters here, because if you reverse it to: ```(FailedLogin/TotalAttempt * 100.0)```, you get 
 ```(long / long) * real```
 the truncation problem again. Don't forget your elementary school math! (Meanwhile, Splunk just does eval math as floating-point, no conversions needed.) 
-
+<br>
+<br>
 
 ### <ins>Challenge 4</ins>
-Identify source IP addresses responsible for failed login attempts against at least three distinct usernames within any fixed one-hour period. Display the source IP, time window, total failed attempts, number of distinct users targeted, and a list of those usernames.
+>Identify source IP addresses responsible for failed login attempts against at least three distinct usernames within any fixed one-hour period. Display the source IP, time window, total failed attempts, number of distinct users targeted, and a list of those usernames.
 KQL:
 ```
 TitanShield_AuthenticationEvents
@@ -147,10 +151,11 @@ index="titanshield" result="Failed Login"
 ```
 Findings:
 An interesting thing is that for KQL, the bin (command to group results into time windows) is allowed to be contained within the grouping clauses. I'm not used to that. In SPL, I have to do bin as a separate command before stats. 
-
+<br>
+<br>
 
 ### <ins>Challenge 5</ins>
-Identify instances where a user experiences at least five consecutive failed login attempts followed by a successful login from the same source IP address within a 1-hour window. Display the username, source IP, number of consecutive failures, timestamp of the first failure, timestamp of the successful login, and elapsed time between them. Ensure that any successful login occurring between failed attempts resets the consecutive failure count.
+>Identify instances where a user experiences at least five consecutive failed login attempts followed by a successful login from the same source IP address within a 1-hour window. Display the username, source IP, number of consecutive failures, timestamp of the first failure, timestamp of the successful login, and elapsed time between them. Ensure that any successful login occurring between failed attempts resets the consecutive failure count.
 
 
 KQL:
@@ -212,7 +217,8 @@ Splunk, only pulling the results within 1hr for username tabailey
 
 Sentinel, counting consecutive failures until it reaches success, then looking 5 back.
 <img width="1040" height="571" alt="image" src="https://github.com/user-attachments/assets/be778f3e-8277-4ed9-aa90-74ca76eb41ae" />
-
+<br>
+<br>
 
 ## Unexpected Finding
 Splunk's documentation for Enterprise 10.6 <a href=https://help.splunk.com/en/splunk-enterprise/spl-search-reference/10.6/search-commands/transaction>linked here</a> states the maxspan as
@@ -239,7 +245,8 @@ The first sentence states an **exclusive** upper bound. While comparing the resu
 This demonstrates that in Splunk Enterprise 10.6.2.5, maxspan behaves as an **inclusive** upper bound despite the wording in the official documentation. I've submitted a report to Splunk about this behavior.
 
 <img width="2369" height="1201" alt="image" src="https://github.com/user-attachments/assets/36fb1fce-7445-4dca-a81e-336c4d195038" />
-
+<br>
+<br>
 
 ## What I Learned / Conclusion
 They're both query languages for log analysis, but with their own nuances. KQL feels much more like a database language. While I was creating queries, testing started with "select column, drop others" (project), "add column" (extend), "reference previous row" ("prev"). Prev is an exceptionally neat concept and shows how KQL is arranged around tabular data. In KQL, I found myself thinking in rows and columns, while in Splunk I tend to think more in how to organize/correlate the existing named fields. 
