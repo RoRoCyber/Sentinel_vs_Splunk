@@ -244,7 +244,7 @@ The first sentence states an **exclusive** upper bound. While comparing the resu
 
 This demonstrates that in Splunk Enterprise 10.6.2.5, maxspan behaves as an **inclusive** upper bound despite the wording in the official documentation. I've submitted a report to Splunk about this behavior.
 
-<img width="2369" height="1201" alt="image" src="https://github.com/user-attachments/assets/36fb1fce-7445-4dca-a81e-336c4d195038" />
+<img width="2369" height="1201" alt="image" src="https://github.com/RoRoCyber/Sentinel_vs_Splunk/blob/main/SplunkMaxSpan.png" />
 <br>
 <br>
 
