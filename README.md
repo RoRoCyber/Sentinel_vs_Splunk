@@ -8,7 +8,6 @@ SIEMs are a passion of mine. I have experience in Kibana and a substantial amoun
 - Search Processing Language via Splunk (SPL)
 - Azure Data Explorer (ADX)
 - Kusto Query Language (KQL)
-- Azure Data Explorer (ADX)
 
 ## Steps taken
 ### KQL Setup
