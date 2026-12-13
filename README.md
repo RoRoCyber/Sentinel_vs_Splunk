@@ -5,13 +5,14 @@ A lab comparing Splunk SPL with the Kusto Query Language (KQL) used in Microsoft
 SIEMs are a passion of mine. I have experience in Kibana and a substantial amount in Splunk, so I wanted to compare Sentinel logging/behavior relative to Splunk. I provided an LLM a dataset and asked it to generate me five challenges, then I wrote the queries in both Sentinel and Splunk to compare/contrast the behavior.
 
 ## Tools used
-- Splunk
-- Azure Data Explorer (KQL practice environment)
-- ChatGPT (for generating the challenge)
+- Search Processing Language via Splunk (SPL)
+- Azure Data Explorer (ADX)
+- Kusto Query Language (KQL)
+- Azure Data Explorer (ADX)
 
 ## Steps taken
 ### KQL Setup
-This one's pretty simple. Azure Data Explorer includes a collection of free database examples, provided from URL here: <a href=https://dataexplorer.azure.com/home>Azure Sample Data</a>. The sample table we're using is TitanShield_AuthenticationEvents
+Azure Data Explorer includes a collection of free database examples, provided from URL here: <a href=https://dataexplorer.azure.com/home>Azure Sample Data</a>. The sample table we're using is TitanShield_AuthenticationEvents
 
 1. Load the URL, click Query
 <img width="1266" height="653" alt="image" src="https://github.com/user-attachments/assets/2d56526b-232c-46f6-b550-1a346593929d" />
@@ -20,10 +21,10 @@ This one's pretty simple. Azure Data Explorer includes a collection of free data
 <img width="1492" height="355" alt="image" src="https://github.com/user-attachments/assets/67a1fd20-150f-4ba4-91d1-d23820fd13a0" />
 
 ### Splunk Setup
-Given that this is for training purposes, the Splunk Free License works perfectly. This was done on a Windows 11 machine with WSL already installed.
+The Splunk Free License is appropriate for a test lab scenario. This was done on a Windows 11 machine, pre-installed with WSL. 
 1. Install Docker Desktop from <a href=https://docs.docker.com/desktop/setup/install/windows-install/>their official site.</a>
 2. After installation, boot up Docker Desktop. Go to Settings, search for WSL and click "Enable integration with my default WSL distro." Hit apply.
-3. Boot up WSL. Type in this command, ensuring to replace <<YourPasswordHere>> with a real password.
+3. Type in this command into WSL, ensuring to replace <<YourPasswordHere>> with a real password.
 ```
 docker run -d -p 127.0.0.1:8000:8000 -e "SPLUNK_START_ARGS=--accept-license" -e "SPLUNK_GENERAL_TERMS=--accept-sgt-current-at-splunk-com" -e "SPLUNK_PASSWORD=<<YourPasswordHere>>" --name splunk splunk/splunk:latest
 ```
@@ -33,7 +34,6 @@ docker run -d -p 127.0.0.1:8000:8000 -e "SPLUNK_START_ARGS=--accept-license" -e 
 ## Challenges
 ### <ins>Challenge 1</ins>
 >Retrieve all failed login attempts originating from the IP address 10.10.0.140. Display only the timestamp, username, hostname, and source IP address, sorted chronologically.
-
 
 KQL:
 ```
@@ -46,12 +46,12 @@ TitanShield_AuthenticationEvents
 SPL:
 ```
 index="titanshield" result="Failed Login" src_ip="10.10.0.140" 
-| table _time username hostname src_ip 
-| sort 0 _time
+| table timestamp username hostname src_ip 
+| sort 0 timestamp
 ```
 
 Findings: 
-These are almost identical. Biggest difference here is just syntax, with KQL doing equality checks ```==``` like a programming language (a la Python or C++), while SPL does it as ```=```. I could also have used the named ```timestamp``` in Splunk, but I used the native ```_time``` out of habit. Assuming Splunk extracts the original event timestamp during ingestion, these should represent the same point in time. Also, Splunk's ```sort``` command has a default limit of 10k, so using ```|sort 0``` prevents that concern. 
+KQL does equality checks via ```==```, akin to Python or C++, while SPL does it as ```=```. There are data limitations in SPL, where certain commands have a predefined limit on the number of events they can process. By default, the ```sort``` command can only process 10k results. Using ```sort 0``` overrides that limitation, allowing the sort command to process any quantity of results.
 <br>
 <br>
 
@@ -74,7 +74,7 @@ index="titanshield" result="Failed Login"
 ```
 
 Findings:
-Mostly syntax differences here. Again, the language in KQL is a bit more programming-y, as it uses ```field = expression``` when naming aggregation results, whereas SPL uses ```field as variable```. This isn't universal, eg: SPL's eval is ```|eval field = expression```.
+There are syntax differences here. The language in KQL uses ```field = expression``` when naming aggregation results, whereas SPL uses ```field as variable```. This comes up frequently, but isn't universal. For example, SPL's eval is ```|eval field = expression```.
 <br>
 <br>
 
@@ -104,7 +104,7 @@ index="titanshield"
 ```
 
 Findings:
-The most interesting thing here was the KQL line:
+Datatypes proved to be a trouble here, particularly with the line:
 ```
 | extend Percentage = 100.0 * FailedLogin/TotalAttempt
 ```
@@ -112,15 +112,15 @@ Earlier in the query, KQL returns SuccessfulLogin and FailedLogin as long variab
 ```
 | extend Percentage = (FailedLogin/TotalAttempt)*100
 ```
-Your percentages all become 0% or 100%, rather than something like 73.62424245%. One resolution is to explicitly convert via using a ```todouble()```, a la:
+Your percentages all become 0% or 100%, rather than something like 73.62424245%. One resolution is to explicitly convert via using a ```todouble()```, such as via:
 ```
 | extend Percentage = (todouble(FailedLogin)/TotalAttempt)*100
 ```
-But that felt a bit inelegant, so playing around with a few attempts showed that using "100.0" at the start makes the calculation:
+That seemed like an inelegant approach, so I tested some different variations. By putting 100.0 at the start, it makes the calculation:
 ```(real * long) / long```
 forcing it to produce a real, keeping the decimals. Order of operations matters here, because if you reverse it to: ```(FailedLogin/TotalAttempt * 100.0)```, you get 
 ```(long / long) * real```
-the truncation problem again. Don't forget your elementary school math! (Meanwhile, Splunk just does eval math as floating-point, no conversions needed.) 
+which is the 0%/100% problem again. This is contrasted by SPL; SPL performs arithmatic as floating-point when using an ```eval``` statement.  
 <br>
 <br>
 
@@ -150,7 +150,7 @@ index="titanshield" result="Failed Login"
 | table _time src_ip TargetedUsers DistinctUsers FailedAttempts
 ```
 Findings:
-An interesting thing is that for KQL, the bin (command to group results into time windows) is allowed to be contained within the grouping clauses. I'm not used to that. In SPL, I have to do bin as a separate command before stats. 
+An interesting thing is that for KQL, the bin (command to group results into time windows) is allowed to be contained within the grouping clauses. In SPL, I have to do bin as a separate command before stats. 
 <br>
 <br>
 
@@ -163,7 +163,6 @@ KQL:
 TitanShield_AuthenticationEvents
 | project src_ip, username, timestamp, result
 | sort by username asc, src_ip asc, timestamp asc
-| serialize
 // Cumulatively iterate for each failed login until you reach a new user, successful login, or different IP. (Add result as new column)
 | extend FailedAttempts = row_cumsum(iff(result == "Failed Login", 1, 0), 
     username != prev(username)  
@@ -175,7 +174,7 @@ TitanShield_AuthenticationEvents
 | extend ElapsedTime = timestamp - Failure5Back
 // Because >= 5 consecutive failed attempts, the ElapsedTime calculation is guaranteed to be from same user/IP.
 | where result == "Successful Login"
-       and FailedAttempts >= 5 and ElapsedTime <= 1h
+       and FailedAttempts >= 5 and ElapsedTime <= 3600s
 | project FailedAttempts, Failure5Back, SuccessfulLogin = timestamp, username, src_ip,  ElapsedTime
 ```
 
@@ -183,7 +182,7 @@ SPL:
 ```
 index="titanshield" 
 | eval UserIP = username."-".src_ip 
-| transaction UserIP maxspan=1h endswith="Successful Login" 
+| transaction UserIP maxspan=3600s endswith="Successful Login" 
 | where eventcount >=6 
 | eval FailedAttempts = eventcount-1
 | eval FirstFailure = strftime(_time,"%Y-%m-%d %H:%M:%S")
@@ -191,9 +190,9 @@ index="titanshield"
 | table FailedAttempts FirstFailure SuccessfulLogin username src_ip duration
 ```
 Findings:
-I can't tell if I loved or hated this, but it's neat. This question is the exact reason why I did this as a Splunk comparison, the approaches are fundamentally different. In Splunk, the transaction command will group logs together based on a shared field. By using ```| transaction UserIP maxspan=1h endswith="Successful Login"```, we're saying "For each user+IP combination, group logs together that are within a 1 hour span where the last log is 'Successful Login'". Then you check if there's >=6 events (5 failed + 1 successful). Then some time math to get start/end times. Ezpz. Note that this likely could have been done more similarly to KQL if I used ```streamstats```.
+I can't tell if I loved or hated this, but it's neat. I intentionally approached this challenge differently in each language to demonstrate their respective strengths. In Splunk, the transaction command will group logs together based on a shared field. By using ```| transaction UserIP maxspan=1h endswith="Successful Login"```, it means "For each username and IP combination, group logs together that are within a 1 hour span where the last log is 'Successful Login'". Then it checks if there's >=6 events (5 failed + 1 successful). If so, it has met the required conditions. The ```_time``` associated with the duration command always pulls the first timestamp, so by adding the duration to the first failure, you get the time of successful login. 
 
-In Sentinel, it was not that easy. There's possibly a variation here with row_window_session(), but with how that does restarts, it was getting tricky. Instead I went for the approach of sorting then locking down the table by first sorting by users, then IP, then timestamps. Meaning the data comes out like:
+In KQL, it was not that easy. I went for the approach of sorting the table by first sorting by users, then IP, then timestamps. This causes the data to be formatted like this:
 
 | User   | IP                 | Timestamp         |
 |--------|--------------------|-------------------|
@@ -207,7 +206,6 @@ In Sentinel, it was not that easy. There's possibly a variation here with row_wi
 Then using a cumulative sum, I increment for each failed login, resetting it when the username or source IP changes, or immediately after a successful login. After that math is done, it goes through each row and looks 5 back to calculate the duration. If there is a success after at least 5 failed logins, and the row 5 back is within 1 hour, then we know that those 5 failed logins have all been within 1 hour. The load-bearing command in Splunk is ```transaction```, in Sentinel it's ```row_cumsum```.
 
 Note that the failure count, first failure timestamp, and elapsed time may differ between KQL and SPL, due to the differing logic in these queries. However, both queries returned the same usernames in this dataset. Based on Splunk's documentation, I expected a discrepancy between the results for events spanning exactly one hour, but testing proved otherwise. More on this under "Unexpected Finding". 
-
 
 Simpler explanation: The Sentinel query counts **all** consecutive failed logins, then verifies that the five most recent failures occurred within one hour of the successful login. The Splunk query groups events within a one-hour window first, then evaluates the number of failed logins.
 
@@ -224,7 +222,7 @@ Sentinel, counting consecutive failures until it reaches success, then looking 5
 Splunk's documentation for Enterprise 10.6 <a href=https://help.splunk.com/en/splunk-enterprise/spl-search-reference/10.6/search-commands/transaction>linked here</a> states the maxspan as
 > The events in the transaction must span less than the integer specified for maxspan. Events that exceed the maxspan limit are treated as part of a separate transaction.
 
-The first sentence states an **exclusive** upper bound. While comparing the results between Sentinel and Splunk, I noticed that username mecrawford appeard on both query results, despite having a duration of exactly 3600s. Based on  the documentation, I expected this result to only appear in Sentinel. To investigate, I confirmed that mecrawford was included with maxspan=3600s but excluded with maxspan=3599s. After verifying the original timestamps, I generated a synthetic dataset using makeresults to rule out timestamp extraction issues. Transactions spanning 3,599 and 3,600 seconds were included, while 3,601 seconds was excluded. 
+The first sentence states an **exclusive** upper bound. In my SPL query, 3600s should be excluded. While comparing the results between KQL and SPL, I noticed that username mecrawford appeared on both query results, despite having a duration of exactly 3600s. Based on the documentation, I expected this result to only appear in KQL, as the query includes ```ElapsedTime <= 1h```. To investigate, I confirmed that mecrawford was included with maxspan=3600s but excluded with maxspan=3599s. After verifying the original timestamps, I generated a synthetic dataset using makeresults to rule out timestamp extraction issues. Transactions spanning 3,599 and 3,600 seconds were included, while 3,601 seconds was excluded. 
 
 ```
 | makeresults count=6
@@ -239,12 +237,19 @@ The first sentence states an **exclusive** upper bound. While comparing the resu
 |Transaction duration|	Expected based on exclusive bound|	Actual result|
 |--------------------|-----------------------------------|---------------|
 |3599s|	Included|	Included|
-|3600s|	Excluded| Included|
+|3600s|	<mark>Excluded</mark>| <mark>Included</mark>|
 |3601s|	Excluded|	Excluded|
 
 This demonstrates that in Splunk Enterprise 10.6.2.5, maxspan behaves as an **inclusive** upper bound despite the wording in the official documentation. I've submitted a report to Splunk about this behavior.
 
-<img width="2369" height="1201" alt="image" src="https://github.com/RoRoCyber/Sentinel_vs_Splunk/blob/main/SplunkMaxSpan.png" />
+Visuals:
+The ```transaction |maxspan``` behavior using the Titanshield dataset.
+<img width="1292" height="808" alt="image" src="https://github.com/user-attachments/assets/c77910cc-4543-4ab6-a103-4064d4ca8a2a" />
+
+The ```transaction |maxspan``` behavior using a synthetic dataset.
+<img width="1339" height="504" alt="image" src="https://github.com/user-attachments/assets/b42457b3-c264-4568-9e68-1a32c1abd0f0" />
+
+
 <br>
 <br>
 
