@@ -2,7 +2,7 @@
 A lab comparing Splunk SPL with the Kusto Query Language (KQL) used in Microsoft Sentinel, using Azure Data Explorer as the KQL practice environment.
 
 ## Goal of the project
-SIEMs are a passion of mine. I have experience in Kibana and a substantial amount in Splunk, so I wanted to compare Sentinel logging/behavior relative to Splunk. I provided an LLM a dataset and asked it to generate me five challenges, then I wrote the queries in both Sentinel and Splunk to compare/contrast the behavior.
+SIEMs are a passion of mine. I have experience in Kibana and a substantial amount in Splunk, so I wanted to compare Sentinel's KQL logging behavior relative to Splunk. I provided an LLM a dataset and asked it to generate me five challenges, then I wrote the queries in both Sentinel and Splunk to compare/contrast the behavior.
 
 ## Tools used
 - Search Processing Language via Splunk (SPL)
